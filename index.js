@@ -1,9 +1,12 @@
 
 
-import cors from "cors";
 import "dotenv/config";
+import cors from "cors";
 import express from "express";
+
 import connectToMongoDB from "./config/db.js";
+
+import serviceRoutes from "./routes/service.routes.js";
 
 
 const app = express();
@@ -16,7 +19,8 @@ app.use(cors());
 app.use(express.json());
 
 
-// Home route - Check whether server is running
+// Home route 
+
 app.get("/", (req, res) => {
   res.send({
     message: "WedPlan server is running!",
@@ -26,8 +30,9 @@ app.get("/", (req, res) => {
 
 
 
-
-
+// Service routes
+app.use("/api/services" , serviceRoutes)
+;
 
 
 
@@ -36,15 +41,18 @@ const startServer = async () => {
   try {
     // Connect to MongoDB
     await connectToMongoDB();
-  } catch (error) {
+
+   // Start Express server
+    app.listen(PORT, () => {
+      console.log(`WedPlan server is running on port ${PORT}`);
+    });
+  } 
+  catch (error) {
     console.error("MongoDB connection failed:", error.message || error);
-    console.log("Tip: Check your MongoDB Atlas username and password in .env");
+    process.exit(1); // Exit the process with an error code
   }
 
-  // Start Express server
-  app.listen(PORT, () => {
-    console.log(`WedPlan server is running on port ${PORT}`);
-  });
+
 };
 
 startServer();
