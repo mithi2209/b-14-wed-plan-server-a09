@@ -7,16 +7,17 @@
 import express from "express";
 import { ObjectId } from "mongodb";
 import { getDB } from "../config/db.js";
+import verifyToken from "../middleware/verifyToken.js";
 
 
 
 const router = express.Router();
 
 // Get all approved and active services
-
 router.get("/", async (req, res) => {
 
   try {
+
     const db = getDB();
 
     const servicesCollection = db.collection("services");
@@ -35,8 +36,11 @@ router.get("/", async (req, res) => {
     
     // Step 2: Get all vendor IDs
     const vendorIds = services
-        .filter((service) => service.vendorId)
-        .map((service) => new ObjectId(service.vendorId));
+      .filter(
+        (service) =>
+          service.vendorId && ObjectId.isValid(String(service.vendorId))
+      )
+      .map((service) => new ObjectId(String(service.vendorId)));
 
 
 
@@ -92,23 +96,125 @@ router.get("/", async (req, res) => {
 });
 
 
-router.post("/",  async (req, res) => {
+// Get one service by ID for details of services
+router.get("/:id", async (req, res) => {
+
   try {
+
     const db = getDB();
 
-    // Get the logged-in vendor's ID
-    const vendorId = ObjectId(req.user.id);
+    const { id } = req.params;
+
+    // Check whether the ID is valid
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid service ID",
+      });
+    }
+
+    const servicesCollection = db.collection("services");
+
+    const usersCollection = db.collection("user");
+
+    // Find the service
+    const service = await servicesCollection.findOne({
+      _id: new ObjectId(id),
+      status: "approved",
+      isActive: true,
+    });
+
+    // Check whether the service exists
+    if (!service) {
+      return res.status(404).json({
+        success: false,
+        message: "Service not found",
+      });
+    }
+
+    // Find the vendor
+    let vendor = null;
+
+    if (service.vendorId &&
+        ObjectId.isValid(String(service.vendorId))
+      ) 
+      {
+        vendor = await usersCollection.findOne({
+          _id: new ObjectId(String(service.vendorId)),
+        });
+      }
+
+    // Attach vendor information
+    const serviceWithVendor = {
+      ...service,
+      vendor: vendor
+        ? {
+            name: vendor.name,
+            image: vendor.image,
+          }
+        : null,
+    };
+
+    res.status(200).json({
+      success: true,
+      message: "Service fetched successfully",
+      service: serviceWithVendor,
+    });
+
+  } 
+  catch (error) {
+    console.error("Error fetching service:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch service",
+    });
+  }
+});
+
+
+
+// Add or POST a new service
+
+router.post("/", verifyToken , verifyRole("vendor"), async (req, res) => {
+
+  try {
+
+    const db = getDB();
+
+    // Get the logged-in vendor's ID also validate 
+    const userId = String(req.user?.id || "");
+
+    if (!ObjectId.isValid(userId)) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid vendor ID",
+      });
+    }
+
+    const vendorId = new ObjectId(userId);
 
     // Get service details from frontend
+    const {
+      serviceName,
+      category,
+      price,
+      location,
+      description,
+      image,
+    } = req.body;
+
+    // Create service data
     const serviceData = {
-      serviceName: req.body.serviceName,
-      category: req.body.category,
-      price: Number(req.body.price),
-      location: req.body.location,
-      description: req.body.description,
+      serviceName,
+      category,
+      price: Number(price),
+      location,
+      description,
+      image,
 
       // Automatically assigned by backend
-      vendorId: vendorId,
+      vendorId,
 
       status: "pending",
       isActive: true,
@@ -124,12 +230,18 @@ router.post("/",  async (req, res) => {
       message: "Service added successfully",
       serviceId: result.insertedId,
     });
-  } catch (error) {
+  } 
+  catch (error) {
+    console.error("Error adding service:", error);
+
     res.status(500).json({
       success: false,
       message: "Failed to add service",
     });
   }
 });
+
+
+
 
 export default router ;
