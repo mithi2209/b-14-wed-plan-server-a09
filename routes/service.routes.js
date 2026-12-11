@@ -6,7 +6,10 @@
 
 import express from "express";
 import { ObjectId } from "mongodb";
+
+
 import { getDB } from "../config/db.js";
+import verifyRole from "../middleware/verifyRole.js";
 import verifyToken from "../middleware/verifyToken.js";
 
 
@@ -14,7 +17,7 @@ import verifyToken from "../middleware/verifyToken.js";
 const router = express.Router();
 
 // Get all approved and active services
-router.get("/", async (req, res) => {
+router.get("/",verifyToken, verifyRole("vendor"), async (req, res) => {
 
   try {
 
@@ -50,10 +53,7 @@ router.get("/", async (req, res) => {
             _id: { $in: vendorIds },
         })
         .toArray();
-
-        console.log("Vendor IDs:", vendorIds);
-        console.log("Found vendors:", vendors);
-
+  
 
     // Step 4: Attach vendor information to services
     const servicesWithVendors = services.map((service) => {
@@ -181,57 +181,70 @@ router.post("/", verifyToken , verifyRole("vendor"), async (req, res) => {
   try {
 
     const db = getDB();
+    
+    // Step 1: Get the logged-in vendor's ID from the JWT
+    const vendorId = new ObjectId(req.user.id);
 
-    // Get the logged-in vendor's ID also validate 
-    const userId = String(req.user?.id || "");
 
-    if (!ObjectId.isValid(userId)) {
-      return res.status(401).json({
-        success: false,
-        message: "Invalid vendor ID",
-      });
-    }
-
-    const vendorId = new ObjectId(userId);
-
-    // Get service details from frontend
+    // Step 2: Get service information sent from the frontend
     const {
       serviceName,
       category,
       price,
       location,
       description,
-      image,
+      images,
     } = req.body;
+    
+    // Step 3: Check whether all required fields are provided
+      if (
+        !serviceName ||
+        !category ||
+        !price ||
+        !location ||
+        !description ||
+        !images ||
+        !images.length
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Please fill in all required fields.",
+        });
+      }
 
-    // Create service data
+    // Step 4: Prepare the service data before saving
+
     const serviceData = {
       serviceName,
       category,
       price: Number(price),
       location,
       description,
-      image,
+      images,
 
-      // Automatically assigned by backend
+      // These values are assigned by the backend
       vendorId,
-
       status: "pending",
       isActive: true,
       createdAt: new Date(),
+
     };
 
+    // Step 5: Save the service in MongoDB
     const result = await db
       .collection("services")
       .insertOne(serviceData);
 
+    // Step 6: Send a success response to the frontend
     res.status(201).json({
       success: true,
       message: "Service added successfully",
       serviceId: result.insertedId,
     });
+
   } 
   catch (error) {
+
     console.error("Error adding service:", error);
 
     res.status(500).json({
@@ -239,6 +252,7 @@ router.post("/", verifyToken , verifyRole("vendor"), async (req, res) => {
       message: "Failed to add service",
     });
   }
+
 });
 
 

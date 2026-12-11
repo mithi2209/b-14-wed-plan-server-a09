@@ -45,4 +45,5 @@ const connectToMongoDB = async () => {
 };
 
 export { getDB };
+
 export default connectToMongoDB;
