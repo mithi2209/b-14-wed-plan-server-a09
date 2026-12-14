@@ -96,7 +96,7 @@ router.get("/", async (req, res) => {
 });
 
 
-// get my services after adding a service or more
+// get my services after vendor adding a service or more
 
 router.get("/my-services", verifyToken, verifyRole("vendor"), async (req, res) => {
   try {
@@ -130,6 +130,174 @@ router.get("/my-services", verifyToken, verifyRole("vendor"), async (req, res) =
     });
   }
 });
+
+
+
+// Vendor updates an existing service
+router.put("/:id", verifyToken, verifyRole("vendor"), async (req, res) => {
+  
+  try {
+
+    const db = getDB();
+
+    // Step 1: Get the service ID from the URL
+    const { id } = req.params;
+
+    // Step 2: Check whether the ID is valid
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid service ID.",
+      });
+    }
+
+    // Step 3: Get the logged-in vendor's ID
+    const vendorId = new ObjectId(req.user.id);
+
+    // Step 4: Get the updated information from the frontend
+    const {
+      serviceName,
+      category,
+      price,
+      location,
+      description,
+      images,
+    } = req.body;
+
+    // Step 5: Validate the required fields
+    const numericPrice = Number(price);
+
+    if (
+      !serviceName?.trim() ||
+      !category?.trim() ||
+      price === undefined ||
+      price === null ||
+      price === "" ||
+      !Number.isFinite(numericPrice) ||
+      numericPrice <= 0 ||
+      !location?.trim() ||
+      !description?.trim() ||
+      !Array.isArray(images) ||
+      images.length === 0 ||
+      !images.every(
+        (image) => typeof image === "string" && image.trim() !== ""
+      )
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide valid service information.",
+      });
+    }
+
+    const servicesCollection = db.collection("services");
+
+    // Step 6: Find the service belonging to this vendor
+    const service = await servicesCollection.findOne({
+      _id: new ObjectId(id),
+      vendorId: vendorId,
+    });
+
+    // Check whether the service exists
+    if (!service) {
+      return res.status(404).json({
+        success: false,
+        message: "Service not found or you are not authorized to edit it.",
+      });
+    }
+
+    // Step 7: Prepare the updated information
+    const updatedService = {
+      serviceName: serviceName.trim(),
+      category: category.trim(),
+      price: numericPrice,
+      location: location.trim(),
+      description: description.trim(),
+      images: images,
+
+      // Send the service for admin approval again
+      status: "pending",
+
+      updatedAt: new Date(),
+    };
+
+    // Step 8: Update the service in MongoDB
+    await servicesCollection.updateOne(
+      {
+        _id: new ObjectId(id),
+        vendorId: vendorId,
+      },
+      {
+        $set: updatedService,
+      }
+    );
+
+    // Step 9: Send a success response
+    res.status(200).json({
+      success: true,
+      message: "Service updated successfully.",
+    });
+
+  } 
+  catch (error) {
+    console.error("Error updating service:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to update service.",
+    });
+  }
+});
+
+
+
+// Get one service belonging to the logged-in vendor
+router.get("/my-services/:id", verifyToken,verifyRole("vendor"),
+  async (req, res) => {
+
+    try {
+
+      const { id } = req.params;
+
+      // Check whether the ID is valid
+      if (!ObjectId.isValid(id)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid service ID.",
+        });
+      }
+
+      const db = getDB();
+      const servicesCollection = db.collection("services");
+
+      // Find the service owned by this vendor
+      const service = await servicesCollection.findOne({
+        _id: new ObjectId(id),
+        vendorId: new ObjectId(req.user.id),
+      });
+
+      if (!service) {
+        return res.status(404).json({
+          success: false,
+          message: "Service not found.",
+        });
+      }
+
+      res.status(200).json({
+        success: true,
+        message: "Service fetched successfully.",
+        service,
+      });
+    } 
+    catch (error) {
+      console.error("Get vendor service error:", error);
+
+      res.status(500).json({
+        success: false,
+        message: "Failed to fetch service.",
+      });
+    }
+  }
+);
 
 // Get one service by ID for details of services
 router.get("/:id", async (req, res) => {
@@ -209,7 +377,7 @@ router.get("/:id", async (req, res) => {
 
 
 
-// Add or POST a new service
+// vendor Add or POST a new service
 
 router.post("/", verifyToken , verifyRole("vendor"), async (req, res) => {
 
