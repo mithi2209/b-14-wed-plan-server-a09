@@ -17,7 +17,7 @@ import verifyToken from "../middleware/verifyToken.js";
 const router = express.Router();
 
 // Get all approved and active services
-router.get("/",verifyToken, verifyRole("vendor"), async (req, res) => {
+router.get("/", async (req, res) => {
 
   try {
 
@@ -95,6 +95,41 @@ router.get("/",verifyToken, verifyRole("vendor"), async (req, res) => {
 
 });
 
+
+// get my services after adding a service or more
+
+router.get("/my-services", verifyToken, verifyRole("vendor"), async (req, res) => {
+  try {
+    const db = getDB();
+
+    // Get the logged-in vendor's ID
+    const vendorId = new ObjectId(req.user.id);
+
+    // Get all services submitted by this vendor
+    const services = await db
+      .collection("services")
+      .find({ vendorId: vendorId })
+      .sort({ createdAt: -1 })
+      .toArray();
+
+    // Send the services to the frontend
+    res.status(200).json({
+      success: true,
+      message: "Vendor services fetched successfully",
+      totalServices: services.length,
+      services: services,
+    });
+
+  } 
+  catch (error) {
+    console.error("Error fetching vendor services:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch your services",
+    });
+  }
+});
 
 // Get one service by ID for details of services
 router.get("/:id", async (req, res) => {
