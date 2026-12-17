@@ -29,7 +29,7 @@ const AUTH_URL = process.env.BETTER_AUTH_URL;
       const authHeader = req.headers.authorization;
 
       // Step 2: Check whether the token exists
-      if (!authHeader || !authHeader. startsWith("Bearer")) {
+      if (!authHeader || !authHeader.startsWith("Bearer ")) {
         return res.status(401).json({
           success: false,
           message: "Authentication required.",

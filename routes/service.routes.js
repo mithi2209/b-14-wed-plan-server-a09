@@ -377,6 +377,61 @@ router.get("/:id", async (req, res) => {
 
 
 
+// Delete a vendor's own service
+router.delete("/:id", verifyToken, verifyRole("vendor"), async (req, res) => {
+
+  try {
+
+    const db = getDB();
+
+    const servicesCollection = db.collection("services");
+
+    // Get the service ID from the URL
+    const serviceId = req.params.id;
+
+    // Check whether the ID is valid
+    if (!ObjectId.isValid(serviceId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid service ID.",
+      });
+    }
+
+    // Get the logged-in vendor's ID
+    const vendorId = new ObjectId(req.user.id);
+
+    // Delete only the service belonging to this vendor
+    const result = await servicesCollection.deleteOne({
+      _id: new ObjectId(serviceId),
+      vendorId: vendorId,
+    });
+
+    // Check whether a service was deleted
+    if (result.deletedCount === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Service not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Service deleted successfully.",
+    });
+
+  } 
+  catch (error) {
+    console.error("Error deleting service:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to delete service.",
+    });
+  }
+});
+
+
+
 // vendor Add or POST a new service
 
 router.post("/", verifyToken , verifyRole("vendor"), async (req, res) => {
