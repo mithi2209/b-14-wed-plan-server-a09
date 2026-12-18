@@ -431,9 +431,75 @@ router.delete("/:id", verifyToken, verifyRole("vendor"), async (req, res) => {
 });
 
 
+// Update a vendor's service availability
+router.patch("/:id/availability", verifyToken, verifyRole("vendor"), async (req, res) => {
+
+  try {
+    
+    const db = getDB();
+
+    const { id } = req.params;
+    const { isActive } = req.body;
+
+    // Check whether the service ID is valid
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid service ID.",
+      });
+    }
+
+    // Check whether isActive is a boolean
+    if (typeof isActive !== "boolean") {
+      return res.status(400).json({
+        success: false,
+        message: "Availability must be true or false.",
+      });
+    }
+
+    // Get the logged-in vendor's ID
+    const vendorId = new ObjectId(req.user.id);
+
+    // Update only the vendor's own service
+    const result = await db.collection("services").updateOne(
+      {
+        _id: new ObjectId(id),
+        vendorId,
+      },
+      {
+        $set: {
+          isActive,
+          updatedAt: new Date(),
+        },
+      }
+    );
+
+    // Check whether the service exists
+    if (result.matchedCount === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Service not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: `Service is now ${isActive ? "available" : "unavailable"}.`,
+    });
+
+  } 
+  catch (error) {
+    console.error("Error updating service availability:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update service availability.",
+    });
+  }
+});
+
 
 // vendor Add or POST a new service
-
 router.post("/", verifyToken , verifyRole("vendor"), async (req, res) => {
 
   try {
