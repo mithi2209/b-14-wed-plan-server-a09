@@ -300,7 +300,7 @@ router.get("/my-services/:id", verifyToken,verifyRole("vendor"),
 );
 
 // Get one service by ID for details of services
-router.get("/:id", async (req, res) => {
+router.get("/:id", verifyToken, async (req, res) => {
 
   try {
 
@@ -432,7 +432,7 @@ router.delete("/:id", verifyToken, verifyRole("vendor"), async (req, res) => {
 
 
 // Update a vendor's service availability
-router.patch("/:id/availability", verifyToken, verifyRole("vendor"), async (req, res) => {
+router.patch("/:id/availability", verifyToken, verifyRole("vendor"), async (req, res) => { 
 
   try {
     
